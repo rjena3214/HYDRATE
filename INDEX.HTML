@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hydrate — Water Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a1628;
+      --card: #0f2040;
+      --surface: #162a50;
+      --water: #38bdf8;
+      --water-dark: #0ea5e9;
+      --water-glow: rgba(56,189,248,0.25);
+      --accent: #7dd3fc;
+      --text: #e0f2fe;
+      --muted: #7ea4c0;
+      --danger: #f87171;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+      overflow-x: hidden;
+    }
+
+    /* Background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(56,189,248,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 80% 80%, rgba(14,165,233,0.07) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      animation: fadeDown 0.7s ease both;
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #e0f2fe 30%, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin-top: 0.4rem;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* DATE */
+    .date-badge {
+      background: var(--surface);
+      border: 1px solid rgba(56,189,248,0.15);
+      border-radius: 100px;
+      padding: 0.3rem 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      animation: fadeDown 0.7s 0.1s ease both;
+    }
+
+    /* MAIN CARD */
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(56,189,248,0.12);
+      border-radius: 24px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 420px;
+      animation: fadeUp 0.7s 0.15s ease both;
+    }
+
+    /* BOTTLE VISUAL */
+    .bottle-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .bottle {
+      position: relative;
+      width: 90px;
+      height: 200px;
+    }
+
+    .bottle-neck {
+      width: 38px;
+      height: 30px;
+      background: var(--surface);
+      border: 2px solid rgba(56,189,248,0.3);
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      margin: 0 auto;
+    }
+
+    .bottle-cap {
+      width: 30px;
+      height: 10px;
+      background: var(--water-dark);
+      border-radius: 4px 4px 0 0;
+      margin: 0 auto;
+    }
+
+    .bottle-body {
+      width: 90px;
+      height: 160px;
+      background: var(--surface);
+      border: 2px solid rgba(56,189,248,0.3);
+      border-radius: 12px 12px 18px 18px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bottle-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(180deg, var(--water) 0%, var(--water-dark) 100%);
+      transition: height 0.7s cubic-bezier(.4,0,.2,1);
+      height: 0%;
+    }
+
+    .wave {
+      position: absolute;
+      top: -12px;
+      left: -20px;
+      width: 200%;
+      height: 24px;
+      background: var(--water);
+      border-radius: 50%;
+      opacity: 0.7;
+      animation: wave 2.5s ease-in-out infinite;
+    }
+
+    .wave2 {
+      top: -8px;
+      animation-delay: -1.2s;
+      opacity: 0.4;
+    }
+
+    @keyframes wave {
+      0%,100% { transform: translateX(-25px) scaleY(1); }
+      50% { transform: translateX(0px) scaleY(1.2); }
+    }
+
+    /* GOAL BAR */
+    .goal-section { margin-bottom: 1.5rem; }
+
+    .goal-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .goal-label span:last-child { color: var(--accent); font-weight: 500; }
+
+    .progress-track {
+      height: 10px;
+      background: var(--surface);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--water-dark), var(--water));
+      border-radius: 100px;
+      transition: width 0.6s cubic-bezier(.4,0,.2,1);
+      box-shadow: 0 0 8px var(--water-glow);
+      width: 0%;
+    }
+
+    /* STAT ROW */
+    .stat-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .stat-box .val {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      color: var(--water);
+      line-height: 1;
+    }
+
+    .stat-box .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 0.3rem;
+    }
+
+    /* LOG BUTTONS */
+    .log-section { margin-bottom: 1.5rem; }
+
+    .log-section h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .log-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+
+    .log-btn {
+      background: var(--surface);
+      border: 1px solid rgba(56,189,248,0.15);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      padding: 0.65rem 0.3rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    .log-btn .icon { font-size: 1.2rem; }
+    .log-btn:hover {
+      background: rgba(56,189,248,0.12);
+      border-color: var(--water);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px var(--water-glow);
+    }
+
+    .log-btn:active { transform: translateY(0); }
+
+    /* CUSTOM INPUT */
+    .custom-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .custom-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid rgba(56,189,248,0.2);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 0.65rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .custom-input:focus { border-color: var(--water); }
+    .custom-input::placeholder { color: var(--muted); }
+
+    .add-btn {
+      background: linear-gradient(135deg, var(--water-dark), var(--water));
+      border: none;
+      border-radius: 12px;
+      color: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 0 1.2rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px var(--water-glow);
+    }
+
+    .add-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--water-glow); }
+
+    /* HISTORY */
+    .history-section h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--surface); border-radius: 4px; }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.85rem;
+      animation: slideIn 0.3s ease both;
+    }
+
+    .history-item .time { color: var(--muted); font-size: 0.75rem; }
+    .history-item .amount { color: var(--water); font-weight: 500; }
+
+    .history-item .del {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 0 0.2rem;
+      transition: color 0.2s;
+    }
+
+    .history-item .del:hover { color: var(--danger); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 1rem 0;
+    }
+
+    /* GOAL EDITOR */
+    .goal-editor {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .goal-editor label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .goal-editor input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid rgba(56,189,248,0.2);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      padding: 0.4rem 0.75rem;
+      outline: none;
+    }
+
+    .goal-editor input:focus { border-color: var(--water); }
+
+    /* RESET */
+    .reset-btn {
+      display: block;
+      width: 100%;
+      margin-top: 1rem;
+      background: transparent;
+      border: 1px solid rgba(248,113,113,0.3);
+      border-radius: 12px;
+      color: var(--danger);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      padding: 0.6rem;
+      cursor: pointer;
+      opacity: 0.7;
+      transition: all 0.2s;
+    }
+
+    .reset-btn:hover { opacity: 1; background: rgba(248,113,113,0.07); }
+
+    /* CELEBRATION */
+    .celebration {
+      display: none;
+      text-align: center;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      color: var(--water);
+      animation: pulse 1.5s ease infinite;
+    }
+
+    .celebration.show { display: block; }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Hydrate</h1>
+    <p>Daily Water Tracker</p>
+  </header>
+
+  <div class="date-badge" id="dateBadge"></div>
+
+  <div class="card">
+
+    <!-- Bottle visual -->
+    <div class="bottle-wrap">
+      <div class="bottle">
+        <div class="bottle-cap"></div>
+        <div class="bottle-neck"></div>
+        <div class="bottle-body">
+          <div class="bottle-fill" id="bottleFill">
+            <div class="wave"></div>
+            <div class="wave wave2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Celebration -->
+    <div class="celebration" id="celebrate">🎉 Goal reached! Great job staying hydrated!</div>
+
+    <!-- Progress -->
+    <div class="goal-section">
+      <div class="goal-label">
+        <span>Daily Progress</span>
+        <span id="pctLabel">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="val" id="totalVal">0</div>
+        <div class="lbl">ml consumed</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="remainVal">2000</div>
+        <div class="lbl">ml remaining</div>
+      </div>
+    </div>
+
+    <!-- Quick log -->
+    <div class="log-section">
+      <h3>Quick Add</h3>
+      <div class="log-grid">
+        <button class="log-btn" onclick="addWater(150)"><span class="icon">☕</span>150ml</button>
+        <button class="log-btn" onclick="addWater(250)"><span class="icon">🥛</span>250ml</button>
+        <button class="log-btn" onclick="addWater(350)"><span class="icon">🧃</span>350ml</button>
+        <button class="log-btn" onclick="addWater(500)"><span class="icon">💧</span>500ml</button>
+      </div>
+    </div>
+
+    <!-- Custom add -->
+    <div class="custom-row">
+      <input type="number" class="custom-input" id="customAmt" placeholder="Custom amount (ml)" min="1" max="2000"/>
+      <button class="add-btn" onclick="addCustom()">Add</button>
+    </div>
+
+    <!-- Goal editor -->
+    <div class="goal-editor">
+      <label for="goalInput">Daily Goal (ml):</label>
+      <input type="number" id="goalInput" value="2000" min="500" max="6000" onchange="updateGoal()"/>
+    </div>
+
+    <!-- History -->
+    <div class="history-section">
+      <h3>Today's Log</h3>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">No entries yet. Start drinking! 💧</div>
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetDay()">↺ Reset Today</button>
+  </div>
+
+  <script>
+    let goal = 2000;
+    let entries = [];
+
+    function getTotal() {
+      return entries.reduce((s, e) => s + e.amount, 0);
+    }
+
+    function render() {
+      const total = getTotal();
+      const pct = Math.min((total / goal) * 100, 100);
+      const remain = Math.max(goal - total, 0);
+
+      document.getElementById('totalVal').textContent = total;
+      document.getElementById('remainVal').textContent = remain;
+      document.getElementById('pctLabel').textContent = Math.round(pct) + '%';
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('bottleFill').style.height = pct + '%';
+
+      document.getElementById('celebrate').classList.toggle('show', total >= goal);
+
+      const list = document.getElementById('historyList');
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="empty-state">No entries yet. Start drinking! 💧</div>';
+      } else {
+        list.innerHTML = [...entries].reverse().map((e, ri) => {
+          const i = entries.length - 1 - ri;
+          return `<div class="history-item">
+            <span class="time">${e.time}</span>
+            <span class="amount">+${e.amount} ml</span>
+            <button class="del" onclick="remove(${i})" title="Remove">✕</button>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    function addWater(ml) {
+      const now = new Date();
+      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      entries.push({ amount: ml, time });
+      render();
+    }
+
+    function addCustom() {
+      const val = parseInt(document.getElementById('customAmt').value);
+      if (!val || val <= 0) return;
+      addWater(val);
+      document.getElementById('customAmt').value = '';
+    }
+
+    function remove(i) {
+      entries.splice(i, 1);
+      render();
+    }
+
+    function updateGoal() {
+      const val = parseInt(document.getElementById('goalInput').value);
+      if (val >= 500) { goal = val; render(); }
+    }
+
+    function resetDay() {
+      if (confirm('Reset all entries for today?')) { entries = []; render(); }
+    }
+
+    // Date badge
+    const d = new Date();
+    document.getElementById('dateBadge').textContent =
+      d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+    render();
+  </script>
+</body>
+</html>
